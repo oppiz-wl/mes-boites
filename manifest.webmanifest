@@ -1,0 +1,15 @@
+{
+  "name": "Mes boîtes",
+  "short_name": "Mes boîtes",
+  "description": "Inventaire de boîtes : cherche un objet, sache où il est.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3eee5",
+  "theme_color": "#cfa265",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}

@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mes boîtes</title>
+<meta name="description" content="Inventaire de boîtes et cartons : chaque boîte a un numéro, un lieu et la liste de ce qu'elle contient. On cherche un objet, l'appli dit où il est. Fonctionne hors ligne.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mes boîtes">
+<meta name="theme-color" content="#cfa265">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+/* VOICE: pratique et chaleureux, un outil qu'on utilise debout dans un box
+   IDEA: l'étiquette de déménagement, écrite au marqueur sur du carton kraft
+   PICTURE: chaque boîte est une étiquette kraft avec son numéro en gros, au marqueur
+   COLOUR/TYPE: kraft, encre marqueur, blanc papier, rouge scotch en accent ; police système + Marker Felt pour les numéros
+   LAYOUT: recherche collée en haut, lieux en sections, boîtes en grille d'étiquettes, fiches qui montent du bas */
+:root{--bg:#f3eee5;--card:#fff;--ink:#1c1915;--mute:#6b6255;--kraft:#cfa265;--kraft-d:#b3864a;--kink:#1c1712;--line:#e2d8c7;--red:#c93a24;--focus:#1f6feb;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#15120e;--card:#211b15;--ink:#f0e8db;--mute:#a7998a;--kraft:#a07745;--kraft-d:#7d5a2f;--kink:#fff6e8;--line:#3a3027;--red:#ff6a52;--focus:#6aa8ff;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#15120e;--card:#211b15;--ink:#f0e8db;--mute:#a7998a;--kraft:#a07745;--kraft-d:#7d5a2f;--kink:#fff6e8;--line:#3a3027;--red:#ff6a52;--focus:#6aa8ff;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;background:var(--kraft);color:var(--kink);padding:calc(env(safe-area-inset-top) + 8px) max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));box-shadow:0 1px 0 var(--kraft-d)}
+.r1{display:flex;align-items:center;justify-content:space-between;max-width:900px;margin:0 auto 8px}
+.top h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em}
+.ib{width:44px;height:44px;border:0;background:transparent;border-radius:12px;display:grid;place-items:center;cursor:pointer;color:inherit}
+.search{max-width:900px;margin:0 auto;position:relative}
+.search input{width:100%;height:50px;border-radius:14px;border:0;background:var(--card);color:var(--ink);padding:0 14px 0 44px;font-size:17px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);-webkit-appearance:none;appearance:none}
+.search svg{position:absolute;left:14px;top:15px;color:var(--mute);pointer-events:none}
+main{max-width:900px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left)) 0 max(16px,env(safe-area-inset-right))}
+.code{font-family:"Marker Felt","Chalkboard SE","Segoe Print",system-ui,sans-serif;font-weight:700;font-size:28px;line-height:1.05;letter-spacing:.01em;overflow-wrap:anywhere}
+.label{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--kraft);color:var(--kink);border:0;border-radius:6px;padding:16px 14px 12px;box-shadow:inset 0 -3px 0 var(--kraft-d),0 1px 3px rgba(0,0,0,.15)}
+.label::before{content:"";position:absolute;left:50%;top:0;width:36%;height:9px;transform:translateX(-50%);background:rgba(255,255,255,.3)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.tile{cursor:pointer;min-height:116px;width:100%}
+.tile.hp .code{padding-right:52px}
+.tile .spot{font-size:14px;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.tile .n{margin-top:auto;padding-top:6px;font-size:13px;font-weight:700;opacity:.75}
+.tile img{position:absolute;right:10px;top:14px;width:46px;height:46px;border-radius:8px;object-fit:cover;border:2px solid rgba(255,255,255,.55);background:var(--kraft-d)}
+.place{margin-bottom:28px}
+.place h2,.rh{font-size:20px;line-height:1.2;margin:6px 0 12px;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.place h2 span,.rh span{font-size:14px;font-weight:500;color:var(--mute)}
+.list{list-style:none;margin:0 0 24px;padding:0;background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.list li+li{border-top:1px solid var(--line)}
+.list button{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:none;border:0;padding:10px 16px;min-height:58px;cursor:pointer;color:var(--ink)}
+.tx{flex:1;display:flex;flex-direction:column}
+.nm{font-weight:600;font-size:17px}
+.nm em{font-style:normal;color:var(--mute);font-weight:500}
+.sub{font-size:14px;color:var(--mute)}
+.where{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:14px;color:var(--mute);margin-top:2px}
+.chip{background:var(--kraft);color:var(--kink);font-family:"Marker Felt","Chalkboard SE","Segoe Print",system-ui,sans-serif;font-weight:700;font-size:16px;padding:1px 8px;border-radius:4px;white-space:nowrap}
+.list img{width:46px;height:46px;border-radius:8px;object-fit:cover;flex:none;background:var(--line)}
+.chev{color:var(--mute);flex:none}
+.none{color:var(--mute);font-size:17px;padding:24px 0}
+.bar{display:flex;justify-content:space-between;align-items:center;margin:-6px 0 10px}
+.back,.ghost{border:0;background:none;color:var(--ink);font-weight:600;min-height:44px;padding:0 6px;cursor:pointer;font-size:16px}
+.ghost{color:var(--mute)}
+.hero{padding:24px 18px 18px}
+.hero .code{font-size:46px}
+.hero .pl{font-size:16px;font-weight:600}
+.hero .notes{margin:8px 0 0;font-size:15px;opacity:.9;white-space:pre-wrap}
+.photos{display:flex;gap:10px;overflow-x:auto;padding:14px 0 12px;scroll-snap-type:x mandatory}
+.ph{flex:none;width:96px;height:96px;border-radius:12px;overflow:hidden;border:0;padding:0;background:var(--card);box-shadow:0 0 0 1px var(--line);scroll-snap-align:start;cursor:pointer;position:relative;display:grid;place-items:center}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph.add{color:var(--mute);font-weight:600;font-size:14px;border:2px dashed var(--line);box-shadow:none;background:transparent;text-align:center;line-height:1.2}
+.file{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}
+.quick{display:flex;gap:8px;margin:2px 0 6px}
+.quick input{flex:1;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;font-size:17px}
+.hint{font-size:13px;color:var(--mute);margin:0 0 16px}
+.btn{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:600;cursor:pointer;font-size:16px;position:relative;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.pr{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.dg{color:var(--red);border-color:transparent;background:transparent;width:100%;margin-top:10px}
+.btn.armed{background:var(--red);color:#fff;border-color:var(--red)}
+.fab{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));height:56px;padding:0 22px;border-radius:28px;border:0;background:var(--ink);color:var(--bg);font-weight:700;font-size:17px;box-shadow:0 6px 20px rgba(0,0,0,.28);cursor:pointer;z-index:4}
+.sheet{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .18s}
+.sheet.on{opacity:1}
+.sheet .in{width:100%;max-width:560px;max-height:92vh;max-height:92dvh;overflow:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom));transform:translateY(40px);transition:transform .2s}
+.sheet.on .in{transform:none}
+@media(min-width:700px){.sheet{align-items:center}.sheet .in{border-radius:20px}}
+.sheet h3{margin:0 0 16px;font-size:22px;line-height:1.2}
+.sheet p{margin:0 0 14px}
+.f label.fl{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:12px}
+.f input:not(.file),.f select,.f textarea{display:block;width:100%;margin-top:4px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px;font-size:16px;color:var(--ink)}
+.f textarea{height:auto;padding:10px 12px;resize:vertical}
+.row{display:flex;gap:10px;margin-top:6px;flex-wrap:wrap}.row .btn{flex:1}
+.iph{display:flex;align-items:center;gap:10px;margin:4px 0 14px;flex-wrap:wrap}
+.iph .ph{width:72px;height:72px;font-size:12px;color:var(--mute);cursor:default}
+.err{color:var(--red);font-weight:600;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 18px}
+.stats div{background:var(--card);border-radius:12px;padding:10px 12px;box-shadow:0 0 0 1px var(--line)}
+.stats b{display:block;font-size:24px;line-height:1.1}
+.stats span{font-size:13px;color:var(--mute)}
+.sec{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+.sec h4{margin:0 0 6px;font-size:17px}
+.sec p{color:var(--mute);font-size:15px}
+.viewer{position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top)}
+.viewer img{flex:1;min-height:0;object-fit:contain;width:100%}
+.viewer .row{padding:12px 16px calc(12px + env(safe-area-inset-bottom));margin:0}
+.viewer .btn{background:#222;color:#fff;border-color:#333}
+.viewer .btn.armed{background:#c93a24}
+.banner{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:20px;box-shadow:0 0 0 1px var(--line);font-size:15px}
+.banner b{display:block;font-size:16px;margin-bottom:2px}
+.banner .row{margin-top:10px}
+.empty{text-align:center;padding:20px 8px 40px;max-width:460px;margin:0 auto}
+.empty .label{display:inline-flex;align-items:center;transform:rotate(-2deg);padding:26px 30px 20px;margin:10px 0 24px}
+.empty .label .code{font-size:52px}
+.empty h2{font-size:24px;line-height:1.2;margin:0 0 8px}
+.empty p{color:var(--mute);margin:0 0 20px}
+.foot{color:var(--mute);font-size:13px;text-align:center;margin:8px 0 0}
+.flash{animation:fl 1.8s ease}
+@keyframes fl{0%,45%{background:color-mix(in srgb,var(--kraft) 45%,transparent)}100%{background:transparent}}
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:30;max-width:90vw;text-align:center}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(max-width:360px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.code{font-size:24px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="r1">
+    <h1>Mes boîtes</h1>
+    <button class="ib" data-act="settings" aria-label="Réglages et sauvegarde"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
+  </div>
+  <div class="search">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+    <input id="q" type="search" placeholder="Où est… (ex. perceuse, guirlande)" autocomplete="off" autocorrect="off" enterkeyhint="search" aria-label="Chercher un objet">
+  </div>
+</header>
+<main id="view"></main>
+<button class="fab" id="fab" data-act="newbox">+ Boîte</button>
+<div class="sheet" id="sheet" hidden><div class="in" role="dialog" aria-modal="true"></div></div>
+<div class="viewer" id="viewer" hidden><img alt="Photo"><div class="row"><button class="btn" data-act="closeviewer">Fermer</button><button class="btn" data-act="delphoto">Supprimer la photo</button></div></div>
+<div class="toast" id="toast" hidden></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const coll=new Intl.Collator('fr',{numeric:true,sensitivity:'base'});
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const plural=(n,w)=>n+' '+w+(n>1?'s':'');
+const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+/* ---------- Stockage (IndexedDB) ---------- */
+const DB={db:null,
+  open(){return new Promise((res,rej)=>{const r=indexedDB.open('mes-boites',1);
+    r.onupgradeneeded=()=>{const d=r.result;for(const s of ['boxes','items','photos'])d.createObjectStore(s,{keyPath:'id'})};
+    r.onsuccess=()=>{this.db=r.result;res()};r.onerror=()=>rej(r.error)})},
+  req(store,mode,fn){return new Promise((res,rej)=>{const t=this.db.transaction(store,mode);const r=fn(t.objectStore(store));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})},
+  all(s){return this.req(s,'readonly',o=>o.getAll())},
+  get(s,id){return this.req(s,'readonly',o=>o.get(id))},
+  put(s,v){return this.req(s,'readwrite',o=>{o.put(v)})},
+  del(s,ids){return this.req(s,'readwrite',o=>{for(const id of [].concat(ids))if(id)o.delete(id)})},
+  replaceAll(data){return new Promise((res,rej)=>{const t=this.db.transaction(['boxes','items','photos'],'readwrite');
+    for(const s of ['boxes','items','photos']){const o=t.objectStore(s);o.clear();for(const v of data[s])o.put(v)}
+    t.oncomplete=res;t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+};
+
+let boxes=[],items=[],view={name:'home'},query='',viewerPid=null;
+const byId=id=>boxes.find(b=>b.id===id);
+const countIn=id=>items.reduce((n,i)=>n+(i.boxId===id),0);
+const itemsOf=id=>items.filter(i=>i.boxId===id).sort((a,b)=>coll.compare(a.name,b.name));
+function groups(){const m=new Map();
+  for(const b of [...boxes].sort((a,b)=>coll.compare(a.place,b.place)||coll.compare(a.code,b.code))){if(!m.has(b.place))m.set(b.place,[]);m.get(b.place).push(b)}
+  return [...m]}
+function places(){const s=new Set(['Appartement','Box']);boxes.forEach(b=>s.add(b.place));return [...s].sort(coll.compare)}
+function prefix(place){return norm(place).replace(/[^a-z0-9]/g,'').slice(0,3).toUpperCase()||'BTE'}
+function nextCode(place){const p=prefix(place);let n=0;
+  for(const b of boxes){const m=new RegExp('^'+p+'-?(\\d+)$').exec(b.code);if(m)n=Math.max(n,+m[1])}
+  return p+'-'+pad(n+1)}
+
+/* ---------- Photos ---------- */
+const pcache=new Map();
+async function photoData(id){if(pcache.has(id))return pcache.get(id);const r=await DB.get('photos',id);const d=r?r.data:null;if(d)pcache.set(id,d);return d}
+async function fillPhotos(root){for(const im of root.querySelectorAll('img[data-pid]')){const d=await photoData(im.dataset.pid);if(d)im.src=d}}
+async function compress(file){const url=URL.createObjectURL(file);
+  try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error('image'));i.src=url});
+    const k=Math.min(1,1280/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');
+    c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return c.toDataURL('image/jpeg',.72)}finally{URL.revokeObjectURL(url)}}
+async function savePhoto(file){const data=await compress(file);const id=uid();await DB.put('photos',{id,data});pcache.set(id,data);return id}
+async function dropPhotos(ids){ids=ids.filter(Boolean);if(!ids.length)return;await DB.del('photos',ids);ids.forEach(i=>pcache.delete(i))}
+
+/* ---------- Vues ---------- */
+function render(){
+  const m=$('#view');
+  if(view.name==='box'&&!byId(view.boxId))view={name:'home'};
+  m.innerHTML=view.name==='box'?boxView(byId(view.boxId)):(query.trim()?searchView():homeView());
+  $('#fab').hidden=view.name!=='home';
+  fillPhotos(m);
+}
+function installBanner(){
+  if(standalone||ls.get('mb-banner')==='off')return '';
+  return `<div class="banner"><b>Installe l'appli avant de commencer</b>Dans Safari : bouton Partager, puis « Sur l'écran d'accueil ». Elle marchera ensuite sans réseau. Les boîtes saisies ici, dans Safari, ne sont pas reprises dans l'appli installée.<div class="row"><button class="btn" data-act="hidebanner">J'ai compris</button></div></div>`}
+function homeView(){
+  if(!boxes.length)return installBanner()+`<section class="empty"><div class="label"><span class="code">APP-01</span></div>
+    <h2>Commence par une première boîte</h2>
+    <p>Écris un numéro au marqueur sur le carton, crée la boîte ici, puis liste ce qu'il y a dedans. Ensuite, tape un mot dans la recherche pour savoir où il est.</p>
+    <button class="btn pr" data-act="newbox">Créer ma première boîte</button></section>`;
+  const last=ls.get('mb-backup');
+  return installBanner()+groups().map(([pl,bs])=>`<section class="place"><h2>${esc(pl)} <span>${plural(bs.length,'boîte')}</span></h2><div class="grid">${bs.map(tile).join('')}</div></section>`).join('')
+    +`<p class="foot">${plural(boxes.length,'boîte')} · ${plural(items.length,'objet')} · ${last?'dernière sauvegarde le '+esc(new Date(last).toLocaleDateString('fr-FR')):'aucune sauvegarde pour l\'instant'}</p>`}
+function tile(b){const n=countIn(b.id),ph=b.photos[0];
+  return `<button class="label tile${ph?' hp':''}" data-open="${esc(b.id)}">${ph?`<img data-pid="${esc(ph)}" alt="">`:''}<span class="code">${esc(b.code)}</span><span class="spot">${esc(b.spot)}</span><span class="n">${plural(n,'objet')}</span></button>`}
+function searchView(){
+  const t=norm(query).split(/\s+/).filter(Boolean);const hit=h=>t.every(x=>h.includes(x));
+  const its=items.filter(i=>{const b=byId(i.boxId)||{};return hit(norm([i.name,i.note,b.code,b.place,b.spot].join(' ')))})
+    .sort((a,b)=>(norm(b.name).startsWith(t[0])-norm(a.name).startsWith(t[0]))||coll.compare(a.name,b.name));
+  const bxs=boxes.filter(b=>hit(norm([b.code,b.place,b.spot,b.notes].join(' '))));
+  if(!its.length&&!bxs.length)return `<p class="none">Rien trouvé pour « ${esc(query.trim())} ».</p>`;
+  return (its.length?`<h2 class="rh">${plural(its.length,'objet')} <span>pour « ${esc(query.trim())} »</span></h2><ul class="list">${its.map(i=>{const b=byId(i.boxId)||{};
+    return `<li><button data-open="${esc(i.boxId)}" data-item="${esc(i.id)}">${i.photo?`<img data-pid="${esc(i.photo)}" alt="">`:''}<span class="tx"><span class="nm">${esc(i.name)}${i.qty>1?` <em>×${i.qty}</em>`:''}</span><span class="where"><span class="chip">${esc(b.code||'?')}</span>${esc(b.place||'')}${b.spot?' · '+esc(b.spot):''}</span></span><span class="chev">›</span></button></li>`}).join('')}</ul>`:'')
+   +(bxs.length?`<h2 class="rh">${plural(bxs.length,'boîte')}</h2><div class="grid">${bxs.map(tile).join('')}</div>`:'')}
+function itemRow(i){return `<li id="it-${esc(i.id)}"><button data-item="${esc(i.id)}">${i.photo?`<img data-pid="${esc(i.photo)}" alt="">`:''}<span class="tx"><span class="nm">${esc(i.name)}${i.qty>1?` <em>×${i.qty}</em>`:''}</span>${i.note?`<span class="sub">${esc(i.note)}</span>`:''}</span><span class="chev">›</span></button></li>`}
+function itemsHtml(id){const l=itemsOf(id);return l.length?`<h2 class="rh">${plural(l.length,'objet')} dedans</h2><ul class="list">${l.map(itemRow).join('')}</ul>`:`<p class="none">Boîte vide pour l'instant. Ajoute ce qu'elle contient ci-dessus.</p>`}
+function boxView(b){
+  return `<div class="bar"><button class="back" data-act="home">‹ ${query.trim()?'Résultats':'Toutes les boîtes'}</button><button class="ghost" data-act="editbox">Modifier</button></div>
+  <div class="label hero"><span class="code">${esc(b.code)}</span><span class="pl">${esc(b.place)}${b.spot?' · '+esc(b.spot):''}</span>${b.notes?`<p class="notes">${esc(b.notes)}</p>`:''}</div>
+  <div class="photos">${b.photos.map(p=>`<button class="ph" data-photo="${esc(p)}" aria-label="Voir la photo"><img data-pid="${esc(p)}" alt=""></button>`).join('')}<label class="ph add">+ Photo<br>du contenu<input type="file" accept="image/*" class="file" data-addphoto></label></div>
+  <form id="quick" class="quick"><input id="qi" placeholder="Ajouter un objet…" autocomplete="off" enterkeyhint="done" aria-label="Ajouter un objet"><button class="btn pr">Ajouter</button></form>
+  <p class="hint">Plusieurs d'un coup : sépare par des virgules. « 3x vis » enregistre une quantité.</p>
+  <div id="items">${itemsHtml(b.id)}</div>`}
+
+/* ---------- Navigation ---------- */
+function openBox(id,itemId){view={name:'box',boxId:id};render();window.scrollTo(0,0);
+  if(itemId){const el=document.getElementById('it-'+itemId);if(el){el.scrollIntoView({block:'center'});el.classList.add('flash')}}}
+function goHome(){view={name:'home'};render();window.scrollTo(0,0)}
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>t.hidden=true,2600)}
+function armed(btn){if(btn.classList.contains('armed'))return true;const txt=btn.textContent;btn.classList.add('armed');btn.textContent='Toucher encore pour confirmer';
+  setTimeout(()=>{if(btn.isConnected){btn.classList.remove('armed');btn.textContent=txt}},3500);return false}
+
+/* ---------- Fiches ---------- */
+function sheet(html,mount){const s=$('#sheet');s.querySelector('.in').innerHTML=html;s.hidden=false;requestAnimationFrame(()=>s.classList.add('on'));fillPhotos(s);if(mount)mount(s.querySelector('.in'))}
+function closeSheet(){const s=$('#sheet');s.classList.remove('on');setTimeout(()=>{s.hidden=true;s.querySelector('.in').innerHTML=''},180)}
+function boxOptions(sel){return groups().map(([pl,bs])=>`<optgroup label="${esc(pl)}">${bs.map(b=>`<option value="${esc(b.id)}"${b.id===sel?' selected':''}>${esc(b.code)}${b.spot?' – '+esc(b.spot):''}</option>`).join('')}</optgroup>`).join('')}
+
+function editBox(b){
+  const isNew=!b,place=b?b.place:(ls.get('mb-place')||'Appartement'),n=b?countIn(b.id):0;
+  sheet(`<form class="f" id="fbox"><h3>${isNew?'Nouvelle boîte':'Modifier la boîte'}</h3>
+  <label class="fl">Lieu<input name="place" list="dl-places" value="${esc(place)}" required autocomplete="off"></label>
+  <datalist id="dl-places">${places().map(p=>`<option value="${esc(p)}">`).join('')}</datalist>
+  <label class="fl">Numéro écrit sur la boîte<input name="code" value="${esc(b?b.code:nextCode(place))}" required autocapitalize="characters" autocomplete="off"></label>
+  <label class="fl">Emplacement précis<input name="spot" value="${esc(b?b.spot:'')}" placeholder="ex. chambre, haut du placard" autocomplete="off"></label>
+  <label class="fl">Notes<textarea name="notes" rows="2" placeholder="facultatif">${esc(b?b.notes:'')}</textarea></label>
+  <p class="err" hidden></p>
+  <div class="row"><button type="button" class="btn" data-act="close">Annuler</button><button class="btn pr">${isNew?'Créer':'Enregistrer'}</button></div>
+  ${isNew?'':`<button type="button" class="btn dg" data-act="delbox">${n?`Supprimer la boîte et ses ${plural(n,'objet')}`:'Supprimer la boîte'}</button>`}</form>`,f=>{
+    const fm=f.querySelector('form');let touched=false;
+    fm.code.addEventListener('input',()=>touched=true);
+    fm.place.addEventListener('input',()=>{if(isNew&&!touched)fm.code.value=nextCode(fm.place.value.trim())});
+    fm.addEventListener('submit',async e=>{e.preventDefault();
+      const v={place:fm.place.value.trim(),code:fm.code.value.trim().toUpperCase(),spot:fm.spot.value.trim(),notes:fm.notes.value.trim()};
+      const err=f.querySelector('.err');
+      if(boxes.some(x=>x!==b&&norm(x.code)===norm(v.code))){err.textContent=`Le numéro ${v.code} existe déjà.`;err.hidden=false;return}
+      const box=b||{id:uid(),photos:[],created:Date.now()};Object.assign(box,v,{updated:Date.now()});
+      await DB.put('boxes',box);if(isNew)boxes.push(box);ls.set('mb-place',v.place);closeSheet();
+      if(isNew){openBox(box.id);setTimeout(()=>{const q=$('#qi');q&&q.focus()},250)}else render()});
+  })}
+
+function editItem(it){
+  let photo=it.photo||null,newFile=null,removed=false;
+  sheet(`<form class="f"><h3>Modifier l'objet</h3>
+  <label class="fl">Nom<input name="nom" value="${esc(it.name)}" required autocomplete="off"></label>
+  <label class="fl">Quantité<input name="qty" type="number" min="1" inputmode="numeric" value="${it.qty||1}"></label>
+  <label class="fl">Dans la boîte<select name="box">${boxOptions(it.boxId)}</select></label>
+  <label class="fl">Note<textarea name="note" rows="2" placeholder="facultatif">${esc(it.note)}</textarea></label>
+  <div class="iph"><div class="ph" id="iprev">${photo?`<img data-pid="${esc(photo)}" alt="">`:'Pas de photo'}</div>
+  <label class="btn">${photo?'Changer la photo':'Ajouter une photo'}<input type="file" accept="image/*" class="file" id="ifile"></label>
+  <button type="button" class="btn" id="irm"${photo?'':' hidden'}>Retirer</button></div>
+  <div class="row"><button type="button" class="btn" data-act="close">Annuler</button><button class="btn pr">Enregistrer</button></div>
+  <button type="button" class="btn dg" data-act="delitem" data-id="${esc(it.id)}">Supprimer l'objet</button></form>`,f=>{
+    const fm=f.querySelector('form'),prev=f.querySelector('#iprev'),rm=f.querySelector('#irm');
+    f.querySelector('#ifile').addEventListener('change',e=>{const file=e.target.files[0];if(!file)return;newFile=file;removed=false;
+      prev.innerHTML='';const im=new Image();im.src=URL.createObjectURL(file);prev.append(im);rm.hidden=false});
+    rm.addEventListener('click',()=>{newFile=null;removed=true;prev.textContent='Pas de photo';rm.hidden=true});
+    fm.addEventListener('submit',async e=>{e.preventDefault();
+      const old=it.photo;
+      if(newFile){try{it.photo=await savePhoto(newFile)}catch(x){toast('Photo illisible');return}}else if(removed)it.photo=null;
+      Object.assign(it,{name:fm.nom.value.trim()||it.name,qty:Math.max(1,parseInt(fm.qty.value,10)||1),note:fm.note.value.trim(),boxId:fm.box.value,updated:Date.now()});
+      await DB.put('items',it);if(old&&old!==it.photo)await dropPhotos([old]);
+      const moved=view.name==='box'&&view.boxId!==it.boxId;closeSheet();render();
+      if(moved)toast(`Déplacé dans ${byId(it.boxId).code}`)});
+  })}
+
+async function settings(){
+  const np=(await DB.all('photos')).length,last=ls.get('mb-backup');
+  sheet(`<h3>Réglages et sauvegarde</h3>
+  <div class="stats"><div><b>${boxes.length}</b><span>boîtes</span></div><div><b>${items.length}</b><span>objets</span></div><div><b>${np}</b><span>photos</span></div></div>
+  <div class="sec"><h4>Sauvegarde</h4><p>Tes données restent sur ce téléphone, rien n'est envoyé en ligne. Fais une sauvegarde de temps en temps et range le fichier dans iCloud Drive ou Fichiers. ${last?'Dernière sauvegarde : '+esc(new Date(last).toLocaleDateString('fr-FR'))+'.':'Aucune sauvegarde pour l\'instant.'}</p>
+  <div class="row"><button class="btn pr" data-act="export">Sauvegarder</button><label class="btn">Restaurer<input type="file" accept="application/json,.json" class="file" id="imp"></label></div><p class="err" id="imperr" hidden></p></div>
+  <div class="sec"><h4>Installer sur l'iPhone</h4><p>${standalone?'L\'appli est installée : elle fonctionne sans réseau.':'Ouvre cette page dans Safari, touche le bouton Partager puis « Sur l\'écran d\'accueil ». Elle fonctionnera ensuite sans réseau.'}</p></div>
+  <div class="row"><button class="btn" data-act="close">Fermer</button></div>`,f=>{
+    f.querySelector('#imp').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;const er=f.querySelector('#imperr');
+      try{const d=JSON.parse(await file.text());if(d.app!=='mes-boites'||!Array.isArray(d.boxes)||!Array.isArray(d.items)||!Array.isArray(d.photos))throw 0;confirmImport(d)}
+      catch(x){er.textContent='Ce fichier n\'est pas une sauvegarde de Mes boîtes.';er.hidden=false}})})}
+
+function confirmImport(d){
+  sheet(`<h3>Restaurer cette sauvegarde ?</h3><p>Elle contient ${plural(d.boxes.length,'boîte')}, ${plural(d.items.length,'objet')} et ${plural(d.photos.length,'photo')}${d.exported?', faite le '+esc(new Date(d.exported).toLocaleDateString('fr-FR')):''}. Elle remplacera tout ce qui est sur ce téléphone.</p>
+  <div class="row"><button class="btn" data-act="close">Annuler</button><button class="btn pr" id="doimp">Remplacer</button></div>`,f=>{
+    f.querySelector('#doimp').addEventListener('click',async e=>{if(!armed(e.currentTarget))return;
+      await DB.replaceAll(d);pcache.clear();boxes=d.boxes;items=d.items;closeSheet();goHome();toast('Sauvegarde restaurée')})})}
+
+async function doExport(){
+  const photos=await DB.all('photos');
+  const name='mes-boites-'+today()+'.json';
+  const file=new File([JSON.stringify({app:'mes-boites',version:1,exported:new Date().toISOString(),boxes,items,photos})],name,{type:'application/json'});
+  const done=()=>{ls.set('mb-backup',new Date().toISOString());closeSheet();render();toast('Sauvegarde prête')};
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Sauvegarde Mes boîtes'});done();return}}
+  catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),5000);done()}
+
+function showPhoto(pid){viewerPid=pid;const v=$('#viewer');v.querySelector('img').removeAttribute('src');photoData(pid).then(d=>{if(d)v.querySelector('img').src=d});v.hidden=false}
+
+/* ---------- Actions ---------- */
+document.addEventListener('click',async e=>{
+  if(e.target.id==='sheet'){closeSheet();return}
+  const t=e.target.closest('[data-act],[data-open],[data-item],[data-photo]');if(!t)return;
+  if(t.dataset.open){openBox(t.dataset.open,t.dataset.item);return}
+  if(t.dataset.photo){showPhoto(t.dataset.photo);return}
+  if(t.dataset.item){const it=items.find(i=>i.id===t.dataset.item);if(it)editItem(it);return}
+  const b=byId(view.boxId);
+  switch(t.dataset.act){
+    case 'newbox':editBox(null);break;
+    case 'editbox':if(b)editBox(b);break;
+    case 'home':goHome();break;
+    case 'close':closeSheet();break;
+    case 'settings':settings();break;
+    case 'export':doExport();break;
+    case 'hidebanner':ls.set('mb-banner','off');render();break;
+    case 'closeviewer':$('#viewer').hidden=true;break;
+    case 'delbox':{if(!b||!armed(t))return;const its=items.filter(i=>i.boxId===b.id);
+      await DB.del('items',its.map(i=>i.id));await DB.del('boxes',b.id);await dropPhotos([...b.photos,...its.map(i=>i.photo)]);
+      items=items.filter(i=>i.boxId!==b.id);boxes=boxes.filter(x=>x!==b);closeSheet();goHome();toast(b.code+' supprimée');break}
+    case 'delitem':{if(!armed(t))return;const it=items.find(i=>i.id===t.dataset.id);if(!it)return;
+      await DB.del('items',it.id);await dropPhotos([it.photo]);items=items.filter(i=>i!==it);closeSheet();render();toast('Objet supprimé');break}
+    case 'delphoto':{if(!b||!viewerPid||!armed(t))return;b.photos=b.photos.filter(p=>p!==viewerPid);await DB.put('boxes',b);await dropPhotos([viewerPid]);
+      $('#viewer').hidden=true;render();break}
+  }
+});
+document.addEventListener('submit',async e=>{
+  if(e.target.id!=='quick')return;e.preventDefault();
+  const q=$('#qi'),b=byId(view.boxId);if(!b)return;
+  const parts=q.value.split(/[,;\n]/).map(s=>s.trim()).filter(Boolean);if(!parts.length)return;
+  for(const p of parts){const m=/^(\d+)\s*[x×]\s*(.+)$/i.exec(p)||/^(.+?)\s*[x×]\s*(\d+)$/i.exec(p);
+    let name=p,qty=1;if(m){if(/^\d+$/.test(m[1])){qty=+m[1];name=m[2]}else{name=m[1];qty=+m[2]}}
+    const it={id:uid(),name,qty:Math.max(1,qty),note:'',boxId:b.id,photo:null,created:Date.now(),updated:Date.now()};
+    await DB.put('items',it);items.push(it)}
+  q.value='';$('#items').innerHTML=itemsHtml(b.id);fillPhotos($('#items'));q.focus();
+  toast(parts.length>1?plural(parts.length,'objet')+' ajoutés':'Ajouté');
+});
+document.addEventListener('change',async e=>{
+  if(!e.target.matches('[data-addphoto]'))return;const b=byId(view.boxId),files=[...e.target.files];if(!b||!files.length)return;
+  try{for(const f of files)b.photos.push(await savePhoto(f));await DB.put('boxes',b);render()}catch(x){toast('Photo illisible')}
+});
+$('#q').addEventListener('input',e=>{query=e.target.value;view={name:'home'};render()});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#viewer').hidden)$('#viewer').hidden=true;else if(!$('#sheet').hidden)closeSheet()});
+
+/* ---------- Démarrage ---------- */
+(async()=>{
+  try{await DB.open();[boxes,items]=await Promise.all([DB.all('boxes'),DB.all('items')])}
+  catch(e){$('#view').innerHTML='<p class="none">Le stockage de ce navigateur n\'est pas disponible (navigation privée ?).</p>';return}
+  render();
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+}
+</script>
+</body>
+</html>
